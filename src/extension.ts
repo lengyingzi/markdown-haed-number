@@ -38,7 +38,7 @@ export function activate(context: vscode.ExtensionContext) {
           } else {
             lines = text.split("\n");
           }
-          addMarkdownTitleIndex(lines);
+          outsideCodeBlocks(lines, addMarkdownTitleIndex);
           editor.edit(function(builder) {
             var resultText = lines.join("\n");
             builder.replace(
@@ -66,7 +66,7 @@ export function activate(context: vscode.ExtensionContext) {
           } else {
             lines = text.split("\n");
           }
-          delMarkdownTitleIndex(lines);
+          outsideCodeBlocks(lines, delMarkdownTitleIndex);
           editor.edit(function(builder) {
             var resultText = lines.join("\n");
             builder.replace(
@@ -92,9 +92,11 @@ export function activate(context: vscode.ExtensionContext) {
           } else {
             lines = text.split("\n");
           }
-          delMarkdownChapter(lines);
-          addMarkdownTitleIndex(lines);
-          replaceHeadTop(lines);
+          outsideCodeBlocks(lines, headings => {
+            delMarkdownChapter(headings);
+            addMarkdownTitleIndex(headings);
+            replaceHeadTop(headings);
+          });
           editor.edit(function(builder) {
             var resultText = lines.join("\n");
             builder.replace(
@@ -258,6 +260,31 @@ context.subscriptions.push(disposable7);
 // this method is called when your extension is deactivated
 export function deactivate() {
 }
+function outsideCodeBlocks(lines: string[], edit: (content: string[]) => void) {
+  let fence = "";
+  const content = lines.map(line => {
+    const marker = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line.replace(/\r$/, ""));
+    if (fence) {
+      if (marker && marker[1][0] === fence[0] && marker[1].length >= fence.length && !marker[2].trim()) {
+        fence = "";
+      }
+      return "";
+    }
+    if (marker && (marker[1][0] !== "`" || marker[2].indexOf("`") === -1)) {
+      fence = marker[1];
+      return "";
+    }
+    return line;
+  });
+
+  edit(content);
+  content.forEach((line, index) => {
+    if (line) {
+      lines[index] = line;
+    }
+  });
+}
+
 function addPrefix(line, prefix, markCount) {
 
     //1.3 标题格式  如果注释掉，就是1.3. 表格格式
